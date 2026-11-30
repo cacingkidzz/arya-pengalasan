@@ -102,6 +102,7 @@ if (!function_exists('kbap_sidebar_grup')) {
                 'items' => [
                     ['menu' => 'rekap_piodalan_sinkron', 'label' => 'Audit Hutang/Bayar', 'ikon' => 'bi-arrow-left-right'],
                     ['menu' => 'double',                 'label' => 'Double Pembayaran',  'ikon' => 'bi-copy'],
+                    ['menu' => 'double_punia',           'label' => 'Double Dana Punia',  'ikon' => 'bi-exclamation-diamond'],
                     ['menu' => 'audit_log',              'label' => 'Jejak Audit',        'ikon' => 'bi-clock-history'],
                 ],
             ],

@@ -223,6 +223,9 @@ $sampai = $per > 0 ? min($offset + $per, $jumlah_filter) : $jumlah_filter;
                     </p>
                 </div>
                 <div class="col-sm-4 text-end">
+                    <a href="index.php?menu=double_punia&id_piodalan=<?= (int) $f_odalan ?>" class="btn btn-outline-danger btn-sm me-1" title="Cek punia yang tercatat ganda">
+                        <i class="bi bi-exclamation-diamond"></i> Punia Double
+                    </a>
                     <a href="<?= $esc($url_csv) ?>" class="btn btn-outline-success btn-sm me-1">
                         <i class="bi bi-filetype-csv"></i> Unduh CSV
                     </a>

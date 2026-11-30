@@ -154,6 +154,7 @@ function kbap_allowed_menus(string $role): array
         'semeton_baru', 'rekap_bayar_piodalan', 'dana_punia', 'rekap_punia',
         'rekap_punia_hari_ini', 'rekap_punia_filter', 'kategori_pengeluaran', 'pengeluaran',
         'laporan_pengeluaran', 'detail_transaksi', 'rekap_piodalan_sinkron', 'double',
+        'double_punia',
         'rekap_tunggakan', 'laporan_rekap_semeton', 'laporan_laba_rugi', 'audit_log',
         'laporan_rekap_odalan',
     ];
@@ -166,7 +167,7 @@ function kbap_allowed_menus(string $role): array
                 'home', 'pembayaran', 'pembayaran_massal', 'pembayaran_detail',
                 'rekap_urunan', 'rekap_filter', 'rekap_hari', 'rekap_bayar',
                 'rekap_bayar_piodalan', 'dana_punia',
-                'rekap_punia', 'rekap_punia_hari_ini', 'rekap_punia_filter',
+                'rekap_punia', 'rekap_punia_hari_ini', 'rekap_punia_filter', 'double_punia',
                 'pengeluaran', 'laporan_pengeluaran', 'detail_transaksi',
                 'rekap_tunggakan', 'laporan_rekap_semeton', 'laporan_laba_rugi',
                 'laporan_rekap_odalan',

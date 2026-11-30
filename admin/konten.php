@@ -89,6 +89,9 @@
             case 'double':
                 include('konten/double.php'); // Menyertakan halaman tambah guru.php
                 break;
+            case 'double_punia':
+                include('konten/double_punia.php');
+                break;
             case 'rekap_tunggakan':
                 include('konten/rekap_tunggakan.php');
                 break;

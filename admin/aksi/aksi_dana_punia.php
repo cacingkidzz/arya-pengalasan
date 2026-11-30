@@ -19,6 +19,12 @@ kbap_guard(['admin', 'bendahara']);
 $aksi_post = isset($_POST['aksi']) && is_scalar($_POST['aksi']) ? (string) $_POST['aksi'] : '';
 $aksi_get  = isset($_GET['aksi']) && is_scalar($_GET['aksi']) ? (string) $_GET['aksi'] : '';
 
+// Asal halaman (2026-11-30): bila dijalankan dari halaman Dana Punia Double,
+// setelah selesai pengguna dikembalikan ke halaman itu (bukan ke daftar punia).
+$sumber = (isset($_GET['sumber']) && is_scalar($_GET['sumber']) && $_GET['sumber'] === 'double')
+    || (isset($_POST['sumber']) && is_scalar($_POST['sumber']) && $_POST['sumber'] === 'double')
+    ? 'double' : '';
+
 $teks = static function ($nilai): string {
     return is_scalar($nilai) ? trim((string) $nilai) : '';
 };
@@ -42,7 +48,11 @@ $nominal_valid = static function ($nilai): ?float {
 };
 
 /** Redirect ke halaman dana punia dengan filter odalan tetap. */
-$kembali = static function (int $id_piodalan, string $status): void {
+$kembali = static function (int $id_piodalan, string $status) use ($sumber): void {
+    if ($sumber === 'double') {
+        header('Location: ../index.php?menu=double_punia&id_piodalan=' . $id_piodalan . '&status=' . $status);
+        exit;
+    }
     header('Location: ../index.php?menu=dana_punia&id_piodalan=' . $id_piodalan . '&status=' . $status);
     exit;
 };
