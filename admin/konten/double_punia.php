@@ -29,6 +29,19 @@ $tanggal_rapi = static function ($t) {
     $ts = strtotime((string) $t);
     return $ts ? date('d/m/Y', $ts) : '-';
 };
+$sel_donatur = static function (array $row, array $odalan_list) use ($esc, $rupiah, $tanggal_rapi) {
+    $id_od = (int) $row['id_piodalan'];
+    $nama_od = $odalan_list[$id_od]['nama_odalan'] ?? ('Piodalan #' . $id_od);
+    $alamat = trim((string) $row['alamat']);
+    $html = '<div class="fw-bold text-dark">' . $esc($row['nama_donatur'])
+        . ' <span class="text-muted fw-normal small">#' . (int) $row['id_punia'] . '</span></div>';
+    $html .= '<div class="small text-muted"><i class="bi bi-geo-alt me-1"></i>'
+        . $esc($alamat !== '' ? $alamat : '-') . '</div>';
+    $html .= '<div class="small">' . $rupiah($row['jumlah_punia'])
+        . ' &middot; ' . $esc($tanggal_rapi($row['tanggal_punia'])) . '</div>';
+    $html .= '<div class="small text-primary">' . $esc($nama_od) . '</div>';
+    return $html;
+};
 
 // 1. Master odalan (sekali query)
 $odalan_list = [];
@@ -107,6 +120,198 @@ foreach ($grup as $g) {
     $nominal_lebih += $g['jumlah_punia'] * (count($g['baris']) - 1);
 }
 
+// 5. Deteksi "nama mirip" (2026-11-30)
+//    Kemungkinan dobel input oleh ORANG BERBEDA: ejaan/singkatan nama sedikit
+//    berbeda, tetapi nominal ATAU alamatnya sama, dalam odalan yang sama.
+//    Bagian ini hanya menyusun kandidat untuk diperiksa petugas; tidak
+//    mengubah data apa pun.
+$semua_punia = [];
+$sql_semua = "SELECT d.id_punia, d.id_piodalan, d.nama_donatur, d.alamat,
+                     d.jumlah_punia, d.tanggal_punia
+              FROM dana_punia d";
+if ($f_odalan > 0) {
+    $sql_semua .= " WHERE d.id_piodalan = ?";
+}
+$sql_semua .= " ORDER BY d.id_piodalan ASC, d.id_punia ASC";
+if ($stmt_semua = $koneksi->prepare($sql_semua)) {
+    if ($f_odalan > 0) {
+        $stmt_semua->bind_param('i', $f_odalan);
+    }
+    $stmt_semua->execute();
+    $res_semua = $stmt_semua->get_result();
+    while ($r = $res_semua->fetch_assoc()) {
+        $semua_punia[] = $r;
+    }
+    $stmt_semua->close();
+}
+
+// Singkatan umum nama Bali → bentuk lengkap, agar "Gst" dan "Gusti" setara.
+$singkatan_nama = [
+    'gst' => 'gusti', 'ngr' => 'ngurah', 'nym' => 'nyoman',
+    'pt'  => 'putra', 'kt'  => 'ketut', 'bpk' => 'bapak',
+];
+$token_nama = static function ($nama) use ($singkatan_nama) {
+    $s = strtolower(trim((string) $nama));
+    $s = preg_replace('/\([^)]*\)/', ' ', $s);           // buang isi dalam kurung
+    $s = preg_replace('/[^\p{L}\p{N}]+/u', ' ', $s);      // tanda baca → spasi
+    $t = preg_split('/\s+/', trim($s));
+    $o = [];
+    foreach ($t as $w) {
+        if ($w === '') {
+            continue;
+        }
+        $o[] = $singkatan_nama[$w] ?? $w;
+    }
+    if (count($o) > 1 && in_array($o[0], ['i', 'ni'], true)) {
+        array_shift($o);                                  // sapaan "I"/"Ni" di depan
+    }
+    return $o;
+};
+$rapi_alamat = static function ($alamat) {
+    return preg_replace('/\s+/', ' ', strtolower(trim((string) $alamat)));
+};
+
+$per_odalan = [];
+foreach ($semua_punia as $r) {
+    $r['tok'] = $token_nama($r['nama_donatur']);
+    $r['alamat_rapi'] = $rapi_alamat($r['alamat']);
+    $per_odalan[(int) $r['id_piodalan']][] = $r;
+}
+
+$mirip = [];
+foreach ($per_odalan as $id_od => $list) {
+    $n = count($list);
+    for ($i = 0; $i < $n; $i++) {
+        for ($j = $i + 1; $j < $n; $j++) {
+            $a = $list[$i];
+            $b = $list[$j];
+
+            // Lewati pasangan yang sudah tampil sebagai duplikat persis di tabel utama.
+            if (trim((string) $a['nama_donatur']) === trim((string) $b['nama_donatur'])
+                && (float) $a['jumlah_punia'] === (float) $b['jumlah_punia']
+                && (string) $a['tanggal_punia'] === (string) $b['tanggal_punia']) {
+                continue;
+            }
+
+            $nominal_sama = ((float) $a['jumlah_punia'] === (float) $b['jumlah_punia']);
+            $alamat_sama = ($a['alamat_rapi'] !== '' && $a['alamat_rapi'] === $b['alamat_rapi']);
+            if (!$nominal_sama && !$alamat_sama) {
+                continue; // syarat wajib: nominal atau alamat sama
+            }
+
+            $ta = $a['tok'];
+            $tb = $b['tok'];
+            if (!$ta || !$tb) {
+                continue;
+            }
+            $skor = 0.0;
+            similar_text(implode(' ', $ta), implode(' ', $tb), $skor);
+            $akhir_a = end($ta);
+            $akhir_b = end($tb);
+            $skor_akhir = 0.0;
+            similar_text($akhir_a, $akhir_b, $skor_akhir);
+
+            // "Gelar" (semua kata kecuali kata terakhir) dianggap sama bila
+            // tiap kata mirip ≥80% — menangani Gst/Gusti, Pt/Putu, dll.
+            $gelar_sama = (count($ta) === count($tb));
+            if ($gelar_sama) {
+                for ($k = 0; $k < count($ta) - 1; $k++) {
+                    if ($ta[$k] === $tb[$k]) {
+                        continue;
+                    }
+                    $pk = 0.0;
+                    similar_text($ta[$k], $tb[$k], $pk);
+                    if ($pk < 80) {
+                        $gelar_sama = false;
+                        break;
+                    }
+                }
+            }
+
+            // Ada kata lain (selain kata terakhir) yang sama/mirip — dipakai
+            // untuk kandidat yang alamatnya sama tetapi susunan gelarnya beda.
+            $kata_sama = false;
+            foreach ($ta as $wa) {
+                if ($wa === $akhir_a) {
+                    continue;
+                }
+                foreach ($tb as $wb) {
+                    if ($wb === $akhir_b) {
+                        continue;
+                    }
+                    if ($wa === $wb) {
+                        $kata_sama = true;
+                        break 2;
+                    }
+                    $pw = 0.0;
+                    similar_text($wa, $wb, $pw);
+                    if ($pw >= 80) {
+                        $kata_sama = true;
+                        break 2;
+                    }
+                }
+            }
+
+            $nama_mirip = ($skor >= 92)
+                || ($gelar_sama && $skor_akhir >= 70)
+                || ($alamat_sama && $skor_akhir >= 90 && $kata_sama);
+            if (!$nama_mirip) {
+                continue;
+            }
+            if (!(($nominal_sama && $skor >= 80) || ($alamat_sama && $skor >= 75))) {
+                continue;
+            }
+
+            // Satu pasangan nama cukup tampil sekali per odalan.
+            $kunci = $id_od . '|' . implode(' ', array_slice($ta, 0, -1)) . '|' . implode(' ', array_slice($tb, 0, -1))
+                . '|' . (strcmp($akhir_a, $akhir_b) <= 0 ? $akhir_a . '~' . $akhir_b : $akhir_b . '~' . $akhir_a);
+            if (isset($mirip[$kunci])) {
+                continue;
+            }
+
+            $alasan = [];
+            if ($nominal_sama) {
+                $alasan[] = 'Nominal sama';
+            }
+            if ($alamat_sama) {
+                $alasan[] = 'Alamat sama';
+            }
+            if ($skor >= 92) {
+                $tingkat = 'Tinggi';
+                $alasan[] = 'Nama sangat mirip';
+            } elseif ($gelar_sama && $skor_akhir >= 75) {
+                $tingkat = 'Sedang';
+                $alasan[] = 'Gelar sama & nama mirip';
+            } else {
+                $tingkat = 'Rendah';
+                $alasan[] = 'Nama hampir sama';
+            }
+
+            $mirip[$kunci] = [
+                'skor'    => round($skor, 1),
+                'tingkat' => $tingkat,
+                'alasan'  => $alasan,
+                'a'       => $a,
+                'b'       => $b,
+            ];
+        }
+    }
+}
+$mirip = array_values($mirip);
+usort($mirip, static function ($p, $q2) {
+    if ($p['skor'] === $q2['skor']) {
+        return (int) $p['a']['id_punia'] <=> (int) $q2['a']['id_punia'];
+    }
+    return $q2['skor'] <=> $p['skor'];
+});
+$jumlah_mirip = count($mirip);
+$id_mirip = [];
+foreach ($mirip as $m) {
+    $id_mirip[(int) $m['a']['id_punia']] = true;
+    $id_mirip[(int) $m['b']['id_punia']] = true;
+}
+$jumlah_baris_mirip = count($id_mirip);
+
 $ada_filter = ($f_odalan > 0);
 $url_reset  = 'index.php?menu=double_punia';
 ?>
@@ -129,6 +334,10 @@ $url_reset  = 'index.php?menu=double_punia';
                         <strong>nama, nominal, dan tanggal yang sama</strong> pada odalan yang sama.
                         <span class="badge bg-danger ms-1"><?= number_format($jumlah_baris, 0, ',', '.') ?> baris</span>
                         <span class="badge bg-dark"><?= $rupiah($nominal_total) ?></span>
+                    </p>
+                    <p class="text-muted small mb-0 mt-1">
+                        Bagian bawah juga memeriksa <strong>nama yang mirip</strong> (kemungkinan dobel input
+                        oleh orang berbeda) dengan nominal atau alamat yang sama.
                     </p>
                 </div>
                 <div class="col-12 col-lg-4 text-lg-end">
@@ -329,6 +538,113 @@ $url_reset  = 'index.php?menu=double_punia';
                     &middot; estimasi kelebihan <strong class="text-danger"><?= $rupiah($nominal_lebih) ?></strong>
                 </div>
             </div>
+
+            <!-- Bagian 2: nama mirip (kemungkinan dobel input oleh orang berbeda) -->
+            <div class="card border-0 shadow-sm rounded-3 overflow-hidden mt-4" id="kartuMirip">
+                <div class="card-header bg-white border-0 pt-3 pb-2">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                        <h6 class="mb-0 fw-bold text-dark">
+                            <i class="bi bi-people me-1"></i> Nama Mirip &mdash; Kemungkinan Dobel Input
+                        </h6>
+                        <div class="d-flex gap-2">
+                            <span class="badge bg-danger"><?= number_format($jumlah_mirip, 0, ',', '.') ?> pasangan</span>
+                            <span class="badge bg-dark"><?= number_format($jumlah_baris_mirip, 0, ',', '.') ?> baris</span>
+                        </div>
+                    </div>
+                    <p class="text-muted small mb-0 mt-1">
+                        Nama yang ejaannya mirip (beda huruf atau singkatan seperti <em>Gst</em>/<em>Gusti</em>,
+                        <em>Pt</em>/<em>Putu</em>) dengan <strong>nominal atau alamat yang sama</strong> pada odalan yang sama.
+                        Berguna bila data diinput dua kali oleh orang berbeda.
+                    </p>
+                </div>
+                <div class="card-body py-2">
+                    <div class="row g-2 align-items-center">
+                        <div class="col-12 col-lg-5">
+                            <label class="visually-hidden" for="cari-mirip">Cari kandidat nama mirip</label>
+                            <input type="search" id="cari-mirip" class="form-control form-control-sm"
+                                placeholder="Saring kandidat (nama / alamat)...">
+                        </div>
+                        <div class="col-12 col-lg-7 small text-muted">
+                            Diurutkan dari skor tertinggi.
+                            <span class="badge bg-danger">Tinggi</span> nama sangat mirip (&ge;92%),
+                            <span class="badge bg-warning text-dark">Sedang</span> gelar sama,
+                            <span class="badge bg-secondary">Rendah</span> nama hampir sama.
+                        </div>
+                    </div>
+                </div>
+                <div class="table-responsive">
+                    <table id="tabelMirip" class="table table-sm table-hover align-middle mb-0">
+                        <thead class="table-dark">
+                            <tr>
+                                <th class="text-center" style="width: 100px;">Skor</th>
+                                <th>Donatur A</th>
+                                <th>Donatur B</th>
+                                <th style="width: 190px;">Kemiripan</th>
+                                <th class="text-center" style="width: 130px;">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php if ($jumlah_mirip === 0) : ?>
+                                <tr>
+                                    <td colspan="5" class="text-center text-muted py-5">
+                                        <i class="bi bi-check-circle text-success fs-2 d-block mb-2"></i>
+                                        Tidak ada nama mirip dengan nominal/alamat sama<?= $ada_filter ? ' untuk piodalan yang dipilih' : '' ?>.
+                                    </td>
+                                </tr>
+                            <?php else : ?>
+                                <?php foreach ($mirip as $m) : ?>
+                                    <?php
+                                    $warna_tingkat = $m['tingkat'] === 'Tinggi'
+                                        ? 'danger'
+                                        : ($m['tingkat'] === 'Sedang' ? 'warning text-dark' : 'secondary');
+                                    $cari_mirip = strtolower(
+                                        $m['a']['nama_donatur'] . ' ' . (string) $m['a']['alamat'] . ' '
+                                        . $m['b']['nama_donatur'] . ' ' . (string) $m['b']['alamat'] . ' '
+                                        . implode(' ', $m['alasan'])
+                                    );
+                                    ?>
+                                    <tr data-cari="<?= $esc($cari_mirip) ?>">
+                                        <td class="text-center">
+                                            <span class="badge bg-<?= $warna_tingkat ?>"><?= $esc($m['tingkat']) ?></span>
+                                            <div class="small text-muted"><?= number_format($m['skor'], 1, ',', '.') ?>%</div>
+                                        </td>
+                                        <td class="small"><?= $sel_donatur($m['a'], $odalan_list) ?></td>
+                                        <td class="small"><?= $sel_donatur($m['b'], $odalan_list) ?></td>
+                                        <td class="small">
+                                            <?php foreach ($m['alasan'] as $alasan) : ?>
+                                                <div><i class="bi bi-dot"></i><?= $esc($alasan) ?></div>
+                                            <?php endforeach; ?>
+                                        </td>
+                                        <td class="text-center text-nowrap">
+                                            <a href="aksi/aksi_dana_punia.php?aksi=hapus&id=<?= (int) $m['a']['id_punia'] ?>&sumber=double&csrf_token=<?= $esc(kbap_csrf_token()) ?>"
+                                                class="btn btn-sm btn-outline-danger btn-hapus-punia"
+                                                data-nama="<?= $esc($m['a']['nama_donatur']) ?>"
+                                                data-jumlah="<?= $rupiah($m['a']['jumlah_punia']) ?>"
+                                                data-asli="0"
+                                                title="Hapus baris A (<?= (int) $m['a']['id_punia'] ?>)">
+                                                A <i class="bi bi-trash"></i>
+                                            </a>
+                                            <a href="aksi/aksi_dana_punia.php?aksi=hapus&id=<?= (int) $m['b']['id_punia'] ?>&sumber=double&csrf_token=<?= $esc(kbap_csrf_token()) ?>"
+                                                class="btn btn-sm btn-outline-danger btn-hapus-punia"
+                                                data-nama="<?= $esc($m['b']['nama_donatur']) ?>"
+                                                data-jumlah="<?= $rupiah($m['b']['jumlah_punia']) ?>"
+                                                data-asli="0"
+                                                title="Hapus baris B (<?= (int) $m['b']['id_punia'] ?>)">
+                                                B <i class="bi bi-trash"></i>
+                                            </a>
+                                        </td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            <?php endif; ?>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="card-footer bg-white border-top small text-muted">
+                    Kandidat dihitung otomatis dari kemiripan ejaan nama (singkatan Gst/Ngr/Nym/Pt/Kt diseragamkan)
+                    ditambah nominal/alamat yang sama. <strong>Periksa dulu sebelum menghapus</strong> &mdash;
+                    dua orang berbeda bisa memiliki nama yang mirip.
+                </div>
+            </div>
         </div>
     </div>
 </main>
@@ -353,6 +669,18 @@ $url_reset  = 'index.php?menu=double_punia';
                     tr.style.display = (q === '' || (tr.dataset.cari || '').indexOf(q) !== -1) ? '' : 'none';
                 });
                 perbarui();
+            });
+        }
+
+        // Pencarian cepat khusus tabel "Nama Mirip"
+        var cariMirip = document.getElementById('cari-mirip');
+        var barisMirip = Array.prototype.slice.call(document.querySelectorAll('#tabelMirip tbody tr[data-cari]'));
+        if (cariMirip) {
+            cariMirip.addEventListener('input', function () {
+                var q = this.value.toLowerCase().trim();
+                barisMirip.forEach(function (tr) {
+                    tr.style.display = (q === '' || (tr.dataset.cari || '').indexOf(q) !== -1) ? '' : 'none';
+                });
             });
         }
 
