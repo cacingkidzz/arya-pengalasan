@@ -261,6 +261,8 @@ $jumlah_baris = $jml_lama + $jml_rincian;
             vertical-align: top;
             word-wrap: break-word;
         }
+        /* Nominal jangan terpotong di tengah angka (mis. grand total). */
+        table.data td.text-right { white-space: nowrap; }
         table.data th {
             background: #e2e8f0;
             text-transform: uppercase;
@@ -326,14 +328,34 @@ $jumlah_baris = $jml_lama + $jml_rincian;
         </table>
 
         <table class="data">
+            <?php
+            // Lebar Nota/Uraian mengikuti isian terpanjang: minimal 15% agar header
+            // "NOTA / URAIAN" muat satu baris, maksimal 20% agar Rincian tidak terhimpit.
+            // Perkiraan 1,75 mm per karakter pada font 8pt + padding 2,65 mm, lebar A4 190 mm.
+            $nota_maks = 0;
+            foreach ($blok as $b) {
+                $panjang = function_exists('mb_strlen')
+                    ? mb_strlen((string) $b['nama'])
+                    : strlen((string) $b['nama']);
+                if ($panjang > $nota_maks) {
+                    $nota_maks = $panjang;
+                }
+            }
+            $lebar_nota = (int) min(20, max(15, ceil(($nota_maks * 1.75 + 2.65) / 190 * 100)));
+            // Sisa: 100 - (No 4,5 + Tanggal 12 + Qty 9 + Harga 10 + Jumlah 16,5)
+            $lebar_rincian = 48 - $lebar_nota;
+            $pct = static function ($v): string {
+                return number_format((float) $v, 1, '.', '');
+            };
+            ?>
             <colgroup>
-                <col style="width: 5%;">
+                <col style="width: 4.5%;">
+                <col style="width: 12%;">
+                <col style="width: <?= $pct($lebar_nota) ?>%;">
+                <col style="width: <?= $pct($lebar_rincian) ?>%;">
                 <col style="width: 9%;">
-                <col style="width: 23%;">
-                <col style="width: 34%;">
-                <col style="width: 8%;">
                 <col style="width: 10%;">
-                <col style="width: 11%;">
+                <col style="width: 16.5%;">
             </colgroup>
             <thead>
                 <tr>
