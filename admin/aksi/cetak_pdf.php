@@ -2,6 +2,10 @@
 /**
  * Cetak / simpan PDF Laporan Pengeluaran per odalan.
  *
+ * Diperbarui 2026-12-02:
+ *  - Kolom "Kategori" dihapus (laporan cukup menampilkan uraian, rincian,
+ *    qty, harga, jumlah). Join ke `kategori_pengeluaran` ikut dihapus.
+ *
  * Diperbarui 2026-11-12:
  *  - Mencetak **kedua model data** (pengeluaran lama + transaksi baru). Dulu
  *    odalan 1 (hanya data lama) tercetak kosong, dan odalan 3 hanya data baru.
@@ -81,10 +85,8 @@ $stmt = $koneksi->prepare(
             DATE(p.tanggal_pengeluaran) AS tanggal,
             p.nama_pengeluaran,
             p.keterangan,
-            COALESCE(k.nama_kategori, 'Tanpa Kategori') AS nama_kategori,
             p.jumlah
      FROM pengeluaran p
-     LEFT JOIN kategori_pengeluaran k ON p.id_kategori = k.id_kategori
      WHERE p.id_piodalan = ?
      ORDER BY p.tanggal_pengeluaran, p.id_pengeluaran"
 );
@@ -100,7 +102,6 @@ if ($stmt) {
             'tipe'     => 'lama',
             'nama'     => (string) $r['nama_pengeluaran'],
             'rincian'  => (string) ($r['keterangan'] ?? ''),
-            'kategori' => (string) $r['nama_kategori'],
             'jumlah'   => (float) $r['jumlah'],
         ];
         $jml_lama++;
@@ -328,12 +329,11 @@ $jumlah_baris = $jml_lama + $jml_rincian;
             <colgroup>
                 <col style="width: 5%;">
                 <col style="width: 9%;">
-                <col style="width: 21%;">
-                <col style="width: 29%;">
+                <col style="width: 23%;">
+                <col style="width: 34%;">
+                <col style="width: 8%;">
+                <col style="width: 10%;">
                 <col style="width: 11%;">
-                <col style="width: 7%;">
-                <col style="width: 9%;">
-                <col style="width: 9%;">
             </colgroup>
             <thead>
                 <tr>
@@ -341,7 +341,6 @@ $jumlah_baris = $jml_lama + $jml_rincian;
                     <th>Tanggal</th>
                     <th>Nota / Uraian</th>
                     <th>Rincian</th>
-                    <th>Kategori</th>
                     <th>Qty</th>
                     <th>Harga</th>
                     <th>Jumlah</th>
@@ -350,7 +349,7 @@ $jumlah_baris = $jml_lama + $jml_rincian;
             <tbody>
                 <?php if (empty($per_tanggal)): ?>
                     <tr>
-                        <td colspan="8" class="text-center" style="padding: 14px;">
+                        <td colspan="7" class="text-center" style="padding: 14px;">
                             Belum ada pengeluaran untuk odalan ini.
                         </td>
                     </tr>
@@ -370,7 +369,6 @@ $jumlah_baris = $jml_lama + $jml_rincian;
                                     <td class="text-center"><?= $esc($fmt_tanggal($b['tanggal'])) ?></td>
                                     <td><?= $esc($b['nama'] !== '' ? $b['nama'] : '-') ?></td>
                                     <td><?= $esc($b['rincian'] !== '' ? $b['rincian'] : '-') ?></td>
-                                    <td class="text-center"><?= $esc($b['kategori']) ?></td>
                                     <td class="text-center">-</td>
                                     <td class="text-right">-</td>
                                     <td class="text-right"><?= $esc($rupiah($b['jumlah'])) ?></td>
@@ -385,9 +383,6 @@ $jumlah_baris = $jml_lama + $jml_rincian;
                                             <td rowspan="<?= (int) $jml_item ?>"><?= $esc($b['nama'] !== '' ? $b['nama'] : 'Nota') ?></td>
                                         <?php endif; ?>
                                         <td><?= $esc($it['nama'] !== '' ? $it['nama'] : '-') ?></td>
-                                        <?php if ($i === 0): ?>
-                                            <td class="text-center" rowspan="<?= (int) $jml_item ?>">-</td>
-                                        <?php endif; ?>
                                         <td class="text-center">
                                             <?= $esc(rtrim(rtrim(number_format((float) $it['qty'], 2, ',', '.'), '0'), ',')) ?>
                                             <?= $esc($it['satuan']) ?>
@@ -397,18 +392,18 @@ $jumlah_baris = $jml_lama + $jml_rincian;
                                     </tr>
                                 <?php endforeach; ?>
                                 <tr class="subtotal-nota">
-                                    <td colspan="7" class="text-right">Total <?= $esc($b['nama'] !== '' ? $b['nama'] : 'nota') ?></td>
+                                    <td colspan="6" class="text-right">Total <?= $esc($b['nama'] !== '' ? $b['nama'] : 'nota') ?></td>
                                     <td class="text-right"><?= $esc($rupiah($b['total'])) ?></td>
                                 </tr>
                             <?php endif; ?>
                         <?php endforeach; ?>
                         <tr class="subtotal">
-                            <td colspan="7" class="text-right">Subtotal <?= $esc($fmt_tanggal($tanggal)) ?></td>
+                            <td colspan="6" class="text-right">Subtotal <?= $esc($fmt_tanggal($tanggal)) ?></td>
                             <td class="text-right"><?= $esc($rupiah($subtotal)) ?></td>
                         </tr>
                     <?php endforeach; ?>
                     <tr class="grand">
-                        <td colspan="7" class="text-right" style="padding: 7px;">GRAND TOTAL KESELURUHAN</td>
+                        <td colspan="6" class="text-right" style="padding: 7px;">GRAND TOTAL KESELURUHAN</td>
                         <td class="text-right" style="padding: 7px;">Rp <?= $esc($rupiah($grand_total)) ?></td>
                     </tr>
                 <?php endif; ?>
