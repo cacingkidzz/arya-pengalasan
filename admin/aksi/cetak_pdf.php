@@ -3,6 +3,10 @@
  * Cetak / simpan PDF Laporan Pengeluaran per odalan.
  *
  * Diperbarui 2026-12-02:
+ *  - Ditambah **halaman sampul (cover) khusus 1 halaman** (logo, judul LPJ,
+ *    nama odalan, tanggal kegiatan, ringkasan nominal, dan kolom tanda tangan
+ *    bendahara). Di media cetak tinggi sampul dikunci 270mm + `page-break-after`
+ *    sehingga selalu tepat satu halaman dan tabel data mulai di halaman 2.
  *  - Kolom "Kategori" dihapus (laporan cukup menampilkan uraian, rincian,
  *    qty, harga, jumlah). Join ke `kategori_pengeluaran` ikut dihapus.
  *
@@ -18,6 +22,10 @@
 require_once __DIR__ . '/../security.php';
 kbap_guard(['admin', 'bendahara', 'bagian_data'], false);
 
+// Halaman ini dibuka langsung (bukan lewat admin/index.php) sehingga zona waktu
+// php.ini (di XAMPP: Europe/Berlin) ikut terpakai. Samakan dengan aplikasi.
+date_default_timezone_set('Asia/Makassar');
+
 require_once __DIR__ . '/../koneksi.php';
 
 $esc = static function ($v) {
@@ -29,6 +37,15 @@ $fmt_tanggal = static function ($t): string {
 };
 $rupiah = static function ($n): string {
     return number_format((float) $n, 0, ',', '.');
+};
+$fmt_tanggal_panjang = static function ($t): string {
+    $ts = strtotime((string) $t);
+    if (!$ts) {
+        return '-';
+    }
+    $bulan = [1 => 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+        'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+    return date('j', $ts) . ' ' . $bulan[(int) date('n', $ts)] . ' ' . date('Y', $ts);
 };
 
 $id_odalan = (isset($_GET['id_odalan']) && is_scalar($_GET['id_odalan'])) ? (int) $_GET['id_odalan'] : 0;
@@ -207,6 +224,81 @@ $jumlah_baris = $jml_lama + $jml_rincian;
             padding: 12mm 10mm;
             box-shadow: 0 2px 10px rgba(0, 0, 0, .12);
         }
+        .sheet + .sheet { margin-top: 10mm; }
+
+        /* ---------- Halaman sampul (dipaksa tepat 1 halaman) ---------- */
+        .sheet.cover {
+            display: flex;
+            flex-direction: column;
+            min-height: 297mm;
+            padding: 0;
+        }
+        .cover-frame {
+            flex: 1 1 auto;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            margin: 6mm;
+            padding: 10mm 12mm;
+            border: 4px double #1e293b;
+            text-align: center;
+        }
+        .cover-top img { display: block; margin: 0 auto 8px; }
+        .cover-org {
+            font-size: 11pt;
+            font-weight: bold;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+        }
+        .cover-loc {
+            font-size: 9pt;
+            letter-spacing: 4px;
+            text-transform: uppercase;
+            color: #475569;
+            margin-top: 3px;
+        }
+        .cover-mid { margin: 12mm 0; }
+        .cover-kicker {
+            font-size: 10pt;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            color: #475569;
+        }
+        .cover-judul {
+            margin: 6px 0 0;
+            font-size: 30pt;
+            line-height: 1.15;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+        }
+        .cover-rule {
+            width: 40mm;
+            height: 3px;
+            background: #1e293b;
+            margin: 7mm auto;
+        }
+        .cover-odalan { font-size: 15pt; font-weight: bold; }
+        .cover-tanggal { margin-top: 10px; font-size: 10pt; color: #334155; }
+        .cover-tanggal strong { font-size: 11.5pt; }
+        .cover-box {
+            width: 132mm;
+            margin: 0 auto;
+            border-collapse: collapse;
+            font-size: 9.5pt;
+        }
+        .cover-box td { border: 1px solid #cbd5e1; padding: 5px 10px; }
+        .cover-box .label { text-align: left; color: #475569; }
+        .cover-box .nilai { text-align: right; font-weight: bold; }
+        .cover-box tr.total td { background: #f1f5f9; font-size: 10.5pt; }
+        .cover-bottom { font-size: 9.5pt; color: #334155; }
+        .cover-bottom .jabatan { font-weight: bold; }
+        .cover-bottom .ruang { height: 16mm; }
+        .cover-catatan {
+            margin-top: 6mm;
+            font-size: 8pt;
+            font-style: italic;
+            color: #64748b;
+        }
         .toolbar {
             max-width: 210mm;
             margin: 0 auto 10px;
@@ -292,6 +384,19 @@ $jumlah_baris = $jml_lama + $jml_rincian;
             .no-print { display: none !important; }
             tr { page-break-inside: avoid; }
             thead { display: table-header-group; }
+
+            /* Sampul: tinggi dikunci 270mm (area cetak A4 = 277mm) dan dipaksa
+               pindah halaman setelahnya, sehingga selalu tepat 1 halaman. */
+            .sheet.cover {
+                min-height: 0;
+                height: 270mm;
+                page-break-after: always;
+                break-after: page;
+            }
+            .sheet.cover + .sheet { margin-top: 0; }
+            .cover-frame { margin: 0; }
+            .cover-mid { margin: 10mm 0; }
+            .cover-bottom .ruang { height: 14mm; }
         }
     </style>
 </head>
@@ -300,6 +405,61 @@ $jumlah_baris = $jml_lama + $jml_rincian;
     <div class="toolbar no-print">
         <a href="../index.php?menu=laporan_pengeluaran&id_piodalan=<?= (int) $id_odalan ?>">&larr; Kembali</a>
         <button type="button" class="primary" onclick="window.print()">Cetak / Simpan PDF</button>
+    </div>
+
+    <div class="sheet cover">
+        <div class="cover-frame">
+            <div class="cover-top">
+                <?php if (is_file($logo_path)): ?>
+                    <img src="<?= $esc($logo_url) ?>" alt="Logo" width="86">
+                <?php endif; ?>
+                <div class="cover-org">Semeton Arya Pengalasan Pusat</div>
+                <div class="cover-loc">Bedulu</div>
+            </div>
+
+            <div class="cover-mid">
+                <div class="cover-kicker">Laporan Pertanggung Jawaban</div>
+                <h1 class="cover-judul">Pengeluaran</h1>
+                <div class="cover-rule"></div>
+                <div class="cover-odalan"><?= $esc($nama_odalan) ?></div>
+                <div class="cover-tanggal">
+                    Tanggal Kegiatan<br>
+                    <strong><?= $esc($fmt_tanggal_panjang($tanggal_odalan)) ?></strong>
+                </div>
+            </div>
+
+            <div class="cover-box-wrap">
+                <table class="cover-box">
+                    <tr class="total">
+                        <td class="label">Total Pengeluaran</td>
+                        <td class="nilai">Rp <?= $esc($rupiah($grand_total)) ?></td>
+                    </tr>
+                    <tr>
+                        <td class="label">Jumlah Baris Catatan</td>
+                        <td class="nilai"><?= (int) $jumlah_baris ?> baris</td>
+                    </tr>
+                    <tr>
+                        <td class="label">Catatan Lama / Nota</td>
+                        <td class="nilai"><?= (int) $jml_lama ?> / <?= (int) $jml_nota ?></td>
+                    </tr>
+                    <tr>
+                        <td class="label">Rincian Barang (Nota)</td>
+                        <td class="nilai"><?= (int) $jml_rincian ?> item</td>
+                    </tr>
+                </table>
+            </div>
+
+            <div class="cover-bottom">
+                <div>Bedulu, <?= $esc($fmt_tanggal_panjang(date('Y-m-d'))) ?></div>
+                <div class="jabatan" style="margin-top: 4px;">Bendahara Odalan</div>
+                <div class="ruang"></div>
+                <div>( ............................................ )</div>
+                <div class="cover-catatan">
+                    Dokumen dicetak dari Sistem Informasi Semeton Arya Pengalasan Pusat
+                    pada <?= $esc(date('d-m-Y H:i')) ?> WITA.
+                </div>
+            </div>
+        </div>
     </div>
 
     <div class="sheet">
