@@ -196,6 +196,11 @@ foreach ($blok as $b) {
     $per_tanggal[$b['tanggal']][] = $b;
 }
 
+// Penandatangan laporan (dapat disesuaikan untuk tiap odalan).
+$nama_ketua_panitia = 'I Gusti Ngurah Ardana';
+$nama_bendahara     = 'I Gusti Ngurah Winaya';
+$nama_ketua_umum    = 'I Gusti Ngurah Susatia Putra';
+
 $logo_path = __DIR__ . '/../dist/assets/img/bg-logo.png';
 $logo_url  = '../dist/assets/img/bg-logo.png';
 $jumlah_baris = $jml_lama + $jml_rincian;
@@ -376,6 +381,11 @@ $jumlah_baris = $jml_lama + $jml_rincian;
         }
         .ttd td { border: none; text-align: center; padding: 0; }
         .ttd .ruang { height: 55px; }
+        .ttd .ttd-nama { font-weight: bold; }
+        .ttd-dua { display: flex; align-items: flex-start; }
+        .ttd-dua .ttd-blok { flex: 1 1 50%; }
+        .ttd-tengah { margin-top: 12px; line-height: 1.35; }
+        .ttd .ruang-mengetahui { height: 45px; }
 
         @media print {
             @page { size: A4 portrait; margin: 10mm; }
@@ -397,6 +407,11 @@ $jumlah_baris = $jml_lama + $jml_rincian;
             .cover-frame { margin: 0; }
             .cover-mid { margin: 10mm 0; }
             .cover-bottom .ruang { height: 14mm; }
+
+            /* Blok tanda tangan jangan terpotong ke halaman berikutnya. */
+            .ttd { page-break-inside: avoid; break-inside: avoid; margin-top: 20px; }
+            .ttd .ruang { height: 45px; }
+            .ttd .ruang-mengetahui { height: 40px; }
         }
     </style>
 </head>
@@ -413,7 +428,7 @@ $jumlah_baris = $jml_lama + $jml_rincian;
                 <?php if (is_file($logo_path)): ?>
                     <img src="<?= $esc($logo_url) ?>" alt="Logo" width="86">
                 <?php endif; ?>
-                <div class="cover-org">Semeton Arya Pengalasan Pusat</div>
+                <div class="cover-org">Merajan Agung Arya Pengalasan Pusat</div>
                 <div class="cover-loc">Bedulu</div>
             </div>
 
@@ -451,11 +466,8 @@ $jumlah_baris = $jml_lama + $jml_rincian;
 
             <div class="cover-bottom">
                 <div>Bedulu, <?= $esc($fmt_tanggal_panjang(date('Y-m-d'))) ?></div>
-                <div class="jabatan" style="margin-top: 4px;">Bendahara Odalan</div>
-                <div class="ruang"></div>
-                <div>( ............................................ )</div>
                 <div class="cover-catatan">
-                    Dokumen dicetak dari Sistem Informasi Semeton Arya Pengalasan Pusat
+                    Dokumen dicetak dari Sistem Informasi Merajan Agung Arya Pengalasan Pusat
                     pada <?= $esc(date('d-m-Y H:i')) ?> WITA.
                 </div>
             </div>
@@ -594,23 +606,27 @@ $jumlah_baris = $jml_lama + $jml_rincian;
 
         <table class="ttd">
             <tr>
-                <td colspan="2">Bedulu, <?= $esc(date('d-m-Y')) ?></td>
-            </tr>
-            <tr>
-                <td style="height: 18px;"></td>
-                <td style="height: 18px;"></td>
-            </tr>
-            <tr>
-                <td>Ketua Panitia Odalan</td>
-                <td>Bendahara Odalan</td>
-            </tr>
-            <tr>
-                <td class="ruang"></td>
-                <td class="ruang"></td>
-            </tr>
-            <tr>
-                <td>( ............................................ )</td>
-                <td>( ............................................ )</td>
+                <td colspan="2">
+                    <div class="ttd-tanggal">Bedulu, <?= $esc(date('d-m-Y')) ?></div>
+                    <div class="ttd-dua">
+                        <div class="ttd-blok">
+                            <div>Ketua Panitia Odalan</div>
+                            <div class="ruang"></div>
+                            <div class="ttd-nama">( <?= $esc($nama_ketua_panitia) ?> )</div>
+                        </div>
+                        <div class="ttd-blok">
+                            <div>Bendahara Odalan</div>
+                            <div class="ruang"></div>
+                            <div class="ttd-nama">( <?= $esc($nama_bendahara) ?> )</div>
+                        </div>
+                    </div>
+                    <div class="ttd-tengah">
+                        <div class="fw-bold">Mengetahui,</div>
+                        <div>Ketua Umum KBAP Pusat</div>
+                        <div class="ruang-mengetahui"></div>
+                        <div class="ttd-nama">( <?= $esc($nama_ketua_umum) ?> )</div>
+                    </div>
+                </td>
             </tr>
         </table>
     </div>
