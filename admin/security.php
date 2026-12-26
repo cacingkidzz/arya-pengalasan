@@ -156,7 +156,7 @@ function kbap_allowed_menus(string $role): array
         'laporan_pengeluaran', 'detail_transaksi', 'rekap_piodalan_sinkron', 'double',
         'double_punia',
         'rekap_tunggakan', 'laporan_rekap_semeton', 'laporan_laba_rugi', 'audit_log',
-        'laporan_rekap_odalan',
+        'laporan_rekap_odalan', 'penandatangan',
     ];
 
     switch ($role) {

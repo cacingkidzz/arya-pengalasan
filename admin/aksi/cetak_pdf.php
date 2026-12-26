@@ -197,9 +197,57 @@ foreach ($blok as $b) {
 }
 
 // Penandatangan laporan (dapat disesuaikan untuk tiap odalan).
+// Default di bawah dipakai bila baris `penandatangan_odalan` untuk odalan ini
+// belum ada / nama kosong / tabel belum dibuat (sebelum migrasi di produksi).
 $nama_ketua_panitia = 'I Gusti Ngurah Ardana';
 $nama_bendahara     = 'I Gusti Ngurah Winaya';
 $nama_ketua_umum    = 'I Gusti Ngurah Susatia Putra';
+
+$folder_ttd = __DIR__ . '/../uploads/ttd';
+$ttd_ketua_panitia_url = '';
+$ttd_bendahara_url     = '';
+$ttd_ketua_umum_url    = '';
+
+try {
+    if ($stmt = $koneksi->prepare(
+        'SELECT nama_ketua_panitia, ttd_ketua_panitia,
+                nama_bendahara, ttd_bendahara,
+                nama_ketua_umum, ttd_ketua_umum
+           FROM penandatangan_odalan
+          WHERE id_odalan = ? LIMIT 1'
+    )) {
+        $stmt->bind_param('i', $id_odalan);
+        $stmt->execute();
+        $pt = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+
+        if ($pt) {
+            if (trim((string) ($pt['nama_ketua_panitia'] ?? '')) !== '') {
+                $nama_ketua_panitia = trim((string) $pt['nama_ketua_panitia']);
+            }
+            if (trim((string) ($pt['nama_bendahara'] ?? '')) !== '') {
+                $nama_bendahara = trim((string) $pt['nama_bendahara']);
+            }
+            if (trim((string) ($pt['nama_ketua_umum'] ?? '')) !== '') {
+                $nama_ketua_umum = trim((string) $pt['nama_ketua_umum']);
+            }
+
+            $ambil_ttd = static function ($file) use ($folder_ttd): string {
+                $file = basename((string) $file);
+                if ($file !== '' && is_file($folder_ttd . DIRECTORY_SEPARATOR . $file)) {
+                    return '../uploads/ttd/' . rawurlencode($file);
+                }
+                return '';
+            };
+            $ttd_ketua_panitia_url = $ambil_ttd($pt['ttd_ketua_panitia'] ?? '');
+            $ttd_bendahara_url     = $ambil_ttd($pt['ttd_bendahara'] ?? '');
+            $ttd_ketua_umum_url    = $ambil_ttd($pt['ttd_ketua_umum'] ?? '');
+        }
+    }
+} catch (Throwable $e) {
+    // Tabel belum ada (sebelum migrasi): tetap cetak dengan nama default.
+    error_log('cetak_pdf penandatangan: ' . $e->getMessage());
+}
 
 $logo_path = __DIR__ . '/../dist/assets/img/bg-logo.png';
 $logo_url  = '../dist/assets/img/bg-logo.png';
@@ -380,12 +428,31 @@ $jumlah_baris = $jml_lama + $jml_rincian;
             font-size: 9pt;
         }
         .ttd td { border: none; text-align: center; padding: 0; }
-        .ttd .ruang { height: 55px; }
+        .ttd .ruang {
+            height: 55px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
         .ttd .ttd-nama { font-weight: bold; }
         .ttd-dua { display: flex; align-items: flex-start; }
         .ttd-dua .ttd-blok { flex: 1 1 50%; }
         .ttd-tengah { margin-top: 12px; line-height: 1.35; }
-        .ttd .ruang-mengetahui { height: 45px; }
+        .ttd .ruang-mengetahui {
+            height: 45px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .ttd .ttd-img {
+            display: block;
+            max-height: 52px;
+            max-width: 140px;
+            width: auto;
+            height: auto;
+            object-fit: contain;
+        }
+        .ttd .ruang-mengetahui .ttd-img { max-height: 42px; }
 
         @media print {
             @page { size: A4 portrait; margin: 10mm; }
@@ -412,6 +479,8 @@ $jumlah_baris = $jml_lama + $jml_rincian;
             .ttd { page-break-inside: avoid; break-inside: avoid; margin-top: 20px; }
             .ttd .ruang { height: 45px; }
             .ttd .ruang-mengetahui { height: 40px; }
+            .ttd .ttd-img { max-height: 42px; max-width: 120px; }
+            .ttd .ruang-mengetahui .ttd-img { max-height: 34px; }
         }
     </style>
 </head>
@@ -419,6 +488,9 @@ $jumlah_baris = $jml_lama + $jml_rincian;
 <body>
     <div class="toolbar no-print">
         <a href="../index.php?menu=laporan_pengeluaran&id_piodalan=<?= (int) $id_odalan ?>">&larr; Kembali</a>
+        <?php if (in_array('penandatangan', kbap_allowed_menus(kbap_role()), true)): ?>
+            <a href="../index.php?menu=penandatangan&id_odalan=<?= (int) $id_odalan ?>#odalan-<?= (int) $id_odalan ?>">Atur Penandatangan</a>
+        <?php endif; ?>
         <button type="button" class="primary" onclick="window.print()">Cetak / Simpan PDF</button>
     </div>
 
@@ -611,19 +683,31 @@ $jumlah_baris = $jml_lama + $jml_rincian;
                     <div class="ttd-dua">
                         <div class="ttd-blok">
                             <div>Ketua Panitia Odalan</div>
-                            <div class="ruang"></div>
+                            <div class="ruang">
+                                <?php if ($ttd_ketua_panitia_url !== ''): ?>
+                                    <img class="ttd-img" src="<?= $esc($ttd_ketua_panitia_url) ?>" alt="Tanda tangan Ketua Panitia Odalan">
+                                <?php endif; ?>
+                            </div>
                             <div class="ttd-nama">( <?= $esc($nama_ketua_panitia) ?> )</div>
                         </div>
                         <div class="ttd-blok">
                             <div>Bendahara Odalan</div>
-                            <div class="ruang"></div>
+                            <div class="ruang">
+                                <?php if ($ttd_bendahara_url !== ''): ?>
+                                    <img class="ttd-img" src="<?= $esc($ttd_bendahara_url) ?>" alt="Tanda tangan Bendahara Odalan">
+                                <?php endif; ?>
+                            </div>
                             <div class="ttd-nama">( <?= $esc($nama_bendahara) ?> )</div>
                         </div>
                     </div>
                     <div class="ttd-tengah">
                         <div class="fw-bold">Mengetahui,</div>
                         <div>Ketua Umum KBAP Pusat</div>
-                        <div class="ruang-mengetahui"></div>
+                        <div class="ruang-mengetahui">
+                            <?php if ($ttd_ketua_umum_url !== ''): ?>
+                                <img class="ttd-img" src="<?= $esc($ttd_ketua_umum_url) ?>" alt="Tanda tangan Ketua Umum KBAP Pusat">
+                            <?php endif; ?>
+                        </div>
                         <div class="ttd-nama">( <?= $esc($nama_ketua_umum) ?> )</div>
                     </div>
                 </td>

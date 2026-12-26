@@ -618,6 +618,32 @@ date_default_timezone_set('Asia/Makassar');
                 confirmButtonText: 'OK'
             });
         </script>
+    <?php elseif (isset($_GET['pesan']) && is_string($_GET['pesan']) && $_GET['pesan'] === 'penandatangan'): ?>
+        <script>
+            Swal.fire({
+                title: 'Berhasil!',
+                text: 'Penandatangan LPJ berhasil disimpan.',
+                icon: 'success',
+                confirmButtonText: 'OK'
+            });
+        </script>
+    <?php elseif (isset($_GET['pesan']) && is_string($_GET['pesan']) && $_GET['pesan'] === 'penandatangan_gagal'): ?>
+        <?php
+        $pt_info = (isset($_GET['info']) && is_string($_GET['info'])) ? trim($_GET['info']) : '';
+        $pt_html = 'Data penandatangan tidak disimpan.';
+        if ($pt_info !== '') {
+            $pt_html .= '<br><span class="text-muted small">'
+                . htmlspecialchars($pt_info, ENT_QUOTES, 'UTF-8') . '</span>';
+        }
+        ?>
+        <script>
+            Swal.fire({
+                title: 'Gagal Menyimpan',
+                html: <?= json_encode($pt_html, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>,
+                icon: 'warning',
+                confirmButtonText: 'OK'
+            });
+        </script>
     <?php endif; ?>
 
     <script>

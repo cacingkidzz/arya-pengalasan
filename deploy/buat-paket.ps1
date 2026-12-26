@@ -128,7 +128,7 @@ if ($DenganArsip -and (Test-Path (Join-Path $root 'arsip'))) {
 # ---------------------------------------------------------------------------
 # 4. Folder media: pastikan ada + tidak bisa dieksekusi/diindeks
 # ---------------------------------------------------------------------------
-foreach ($rel in @('admin/uploads', 'admin/uploads/nota', 'admin/kartu_anggota', 'admin/qr_codes')) {
+foreach ($rel in @('admin/uploads', 'admin/uploads/nota', 'admin/uploads/ttd', 'admin/kartu_anggota', 'admin/qr_codes')) {
     $dir = Join-Path $staging $rel
     New-Item -ItemType Directory -Force -Path $dir | Out-Null
     $index = Join-Path $dir 'index.html'

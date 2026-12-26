@@ -92,8 +92,9 @@ if (!function_exists('kbap_sidebar_grup')) {
                 'judul' => 'Laporan Keuangan',
                 'ikon'  => 'bi-graph-up',
                 'items' => [
-                    ['menu' => 'laporan_pengeluaran', 'label' => 'Rekap Pengeluaran', 'ikon' => 'bi-receipt-cutoff'],
-                    ['menu' => 'laporan_laba_rugi',   'label' => 'Laba/Rugi Odalan',  'ikon' => 'bi-bar-chart'],
+                    ['menu' => 'laporan_pengeluaran', 'label' => 'Rekap Pengeluaran',  'ikon' => 'bi-receipt-cutoff'],
+                    ['menu' => 'laporan_laba_rugi',   'label' => 'Laba/Rugi Odalan',   'ikon' => 'bi-bar-chart'],
+                    ['menu' => 'penandatangan',       'label' => 'Penandatangan LPJ',  'ikon' => 'bi-pen'],
                 ],
             ],
             [

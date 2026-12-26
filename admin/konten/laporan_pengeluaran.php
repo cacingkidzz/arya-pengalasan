@@ -176,6 +176,11 @@ if ($items) {
                     </p>
                 </div>
                 <div class="col-sm-4 text-end">
+                    <?php if ($id_piodalan > 0 && in_array('penandatangan', kbap_allowed_menus(kbap_role()), true)): ?>
+                        <a href="index.php?menu=penandatangan&id_odalan=<?= (int) $id_piodalan ?>#odalan-<?= (int) $id_piodalan ?>" class="btn btn-outline-primary shadow-sm me-1">
+                            <i class="bi bi-pen me-1"></i> Penandatangan
+                        </a>
+                    <?php endif; ?>
                     <?php if ($id_piodalan > 0): ?>
                         <a href="aksi/cetak_pdf.php?id_odalan=<?= (int) $id_piodalan ?>" class="btn btn-danger shadow-sm" target="_blank" rel="noopener">
                             <i class="fa-solid fa-file-pdf me-1"></i> Cetak Laporan

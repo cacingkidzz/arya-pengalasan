@@ -98,6 +98,9 @@
             case 'laporan_laba_rugi':
                 include('konten/laporan_laba_rugi.php');
                 break;
+            case 'penandatangan':
+                include('konten/penandatangan.php');
+                break;
             case 'audit_log':
                 include('konten/audit_log.php');
                 break;

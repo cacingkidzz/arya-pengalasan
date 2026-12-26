@@ -34,6 +34,9 @@ admin/uploads/*
 !admin/uploads/nota
 admin/uploads/nota/*
 !admin/uploads/nota/.gitkeep
+!admin/uploads/ttd
+admin/uploads/ttd/*
+!admin/uploads/ttd/.gitkeep
 
 admin/kartu_anggota/*
 !admin/kartu_anggota/.gitkeep
