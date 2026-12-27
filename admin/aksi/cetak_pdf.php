@@ -207,6 +207,7 @@ $folder_ttd = __DIR__ . '/../uploads/ttd';
 $ttd_ketua_panitia_url = '';
 $ttd_bendahara_url     = '';
 $ttd_ketua_umum_url    = '';
+$error_penandatangan   = '';
 
 try {
     if ($stmt = $koneksi->prepare(
@@ -245,7 +246,8 @@ try {
         }
     }
 } catch (Throwable $e) {
-    // Tabel belum ada (sebelum migrasi): tetap cetak dengan nama default.
+    // Tabel belum ada / gagal dibaca: tetap cetak dengan nama default.
+    $error_penandatangan = $e->getMessage();
     error_log('cetak_pdf penandatangan: ' . $e->getMessage());
 }
 
@@ -375,6 +377,22 @@ $jumlah_baris = $jml_lama + $jml_rincian;
             border-color: #0d6efd;
             color: #fff;
         }
+        .toolbar .toolbar-note {
+            margin-right: auto;
+            font-size: 8.5pt;
+            color: #92400e;
+            background: #fef3c7;
+            border: 1px solid #fcd34d;
+            padding: 5px 10px;
+            border-radius: 6px;
+        }
+        .toolbar .toolbar-note a {
+            border: 0;
+            padding: 0;
+            background: transparent;
+            color: #92400e;
+            text-decoration: underline;
+        }
         .header { text-align: center; margin-bottom: 12px; }
         .header img { display: block; margin: 0 auto 6px; }
         .header h2 { margin: 0; font-size: 13pt; letter-spacing: .5px; text-transform: uppercase; }
@@ -487,6 +505,12 @@ $jumlah_baris = $jml_lama + $jml_rincian;
 
 <body>
     <div class="toolbar no-print">
+        <?php if ($error_penandatangan !== '' && in_array('penandatangan', kbap_allowed_menus(kbap_role()), true)): ?>
+            <span class="toolbar-note">
+                Tabel <code>penandatangan_odalan</code> belum terbaca — laporan memakai nama default.
+                <a href="../index.php?menu=penandatangan&id_odalan=<?= (int) $id_odalan ?>#odalan-<?= (int) $id_odalan ?>">Lihat diagnosa</a>
+            </span>
+        <?php endif; ?>
         <a href="../index.php?menu=laporan_pengeluaran&id_piodalan=<?= (int) $id_odalan ?>">&larr; Kembali</a>
         <?php if (in_array('penandatangan', kbap_allowed_menus(kbap_role()), true)): ?>
             <a href="../index.php?menu=penandatangan&id_odalan=<?= (int) $id_odalan ?>#odalan-<?= (int) $id_odalan ?>">Atur Penandatangan</a>

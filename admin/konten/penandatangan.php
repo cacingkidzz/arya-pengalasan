@@ -67,6 +67,7 @@ if ($stmt = $koneksi->prepare('SELECT id, nama_odalan, tanggal FROM odalan ORDER
 // 2. Data penandatangan yang sudah tersimpan (tabel bisa belum ada sebelum migrasi).
 $peta = [];
 $tabel_siap = true;
+$tabel_error = '';
 try {
     $res = $koneksi->query('SELECT * FROM penandatangan_odalan');
     if ($res) {
@@ -77,7 +78,44 @@ try {
     }
 } catch (Throwable $e) {
     $tabel_siap = false;
+    $tabel_error = $e->getMessage();
     $peta = [];
+}
+
+// 2b. Diagnosa bila tabel tidak terbaca: database aktif + tabel mirip di
+//     database lain yang bisa dilihat user DB (membantu kasus impor ke DB salah).
+$diag_db = '';
+$diag_tabel = [];
+$diag_db_lain = [];
+if (!$tabel_siap) {
+    try {
+        if ($r = $koneksi->query('SELECT DATABASE() AS db')) {
+            $row = $r->fetch_assoc();
+            $diag_db = (string) ($row['db'] ?? '');
+            $r->free();
+        }
+    } catch (Throwable $e) {
+        // abaikan: diagnosa bersifat tambahan
+    }
+    try {
+        $res = $koneksi->query(
+            "SELECT TABLE_SCHEMA, TABLE_NAME
+               FROM information_schema.TABLES
+              WHERE LOWER(TABLE_NAME) LIKE '%penandatangan%'
+              ORDER BY TABLE_SCHEMA, TABLE_NAME"
+        );
+        if ($res) {
+            while ($row = $res->fetch_assoc()) {
+                $diag_tabel[] = $row;
+                if ($diag_db !== '' && strcasecmp((string) $row['TABLE_SCHEMA'], $diag_db) !== 0) {
+                    $diag_db_lain[(string) $row['TABLE_SCHEMA']] = true;
+                }
+            }
+            $res->free();
+        }
+    } catch (Throwable $e) {
+        // abaikan
+    }
 }
 
 // 3. Statistik ringkas.
@@ -136,9 +174,42 @@ $id_sorot = (isset($_GET['id_odalan']) && is_scalar($_GET['id_odalan'])) ? (int)
 
             <?php if (!$tabel_siap): ?>
                 <div class="alert alert-warning">
-                    <strong>Tabel <code>penandatangan_odalan</code> belum tersedia.</strong>
-                    Jalankan migrasi <code>admin/migrasi/2026-12-26_penandatangan_odalan.sql</code> terlebih dahulu.
+                    <strong>Tabel <code>penandatangan_odalan</code> belum dapat dibaca.</strong>
                     Sementara itu laporan masih memakai nama default.
+                    <details class="mt-2" open>
+                        <summary class="fw-semibold" style="cursor:pointer;">Diagnosa (khusus admin)</summary>
+                        <ul class="small mt-2 mb-2">
+                            <li>Database aktif: <code><?= $esc($diag_db !== '' ? $diag_db : '(tidak diketahui)') ?></code></li>
+                            <li>Pesan error: <code><?= $esc($tabel_error !== '' ? $tabel_error : '(tidak ada pesan)') ?></code></li>
+                            <li>Tabel mirip yang terlihat oleh user DB:
+                                <?php if ($diag_tabel): ?>
+                                    <?php foreach ($diag_tabel as $dt): ?>
+                                        <code><?= $esc($dt['TABLE_SCHEMA'] . '.' . $dt['TABLE_NAME']) ?></code>
+                                    <?php endforeach; ?>
+                                <?php else: ?>
+                                    <em>tidak ada</em>
+                                <?php endif; ?>
+                            </li>
+                        </ul>
+                        <?php if ($diag_db_lain): ?>
+                            <div class="small">
+                                <strong>Tabel ditemukan di database lain:</strong>
+                                <?php foreach (array_keys($diag_db_lain) as $nama_db_lain): ?>
+                                    <code><?= $esc($nama_db_lain) ?></code>
+                                <?php endforeach; ?>.
+                                Database yang dipakai aplikasi adalah
+                                <code><?= $esc($diag_db !== '' ? $diag_db : '(tidak diketahui)') ?></code>.
+                                Impor/ salin tabel ke database aktif, atau sesuaikan konfigurasi koneksi.
+                            </div>
+                        <?php else: ?>
+                            <div class="small">
+                                Pastikan impor <code>admin/migrasi/2026-12-26_penandatangan_odalan.sql</code>
+                                dijalankan pada database aktif di atas tanpa error (tabel <code>odalan</code> harus ada
+                                dan engine InnoDB). Bila nama tabel berbeda huruf besar/kecil, sesuaikan dengan
+                                <code>penandatangan_odalan</code>.
+                            </div>
+                        <?php endif; ?>
+                    </details>
                 </div>
             <?php endif; ?>
 
